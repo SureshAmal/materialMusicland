@@ -237,7 +237,7 @@ fun DrawerContent(
 
             // App Info
             Text(
-                    text = "Version 1.0",
+                    text = "By Suresh Amal",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp)

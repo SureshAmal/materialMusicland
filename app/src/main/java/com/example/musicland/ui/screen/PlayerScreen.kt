@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -54,198 +55,124 @@ fun PlayerScreen(
     val verticalDragOffset = remember { Animatable(0f) }
 
     currentSong?.let { song ->
-        Column(
-                modifier =
-                        modifier.fillMaxSize()
-                                .background(
-                                        brush =
-                                                Brush.verticalGradient(
-                                                        colors =
-                                                                listOf(
-                                                                        MaterialTheme.colorScheme
-                                                                                .background,
-                                                                        MaterialTheme.colorScheme
-                                                                                .surface.copy(
-                                                                                alpha = 0.8f
-                                                                        )
-                                                                )
-                                                )
-                                )
-                                .pointerInput(Unit) {
-                                    var totalDragY = 0f
-                                    detectDragGestures(
-                                            onDragStart = { totalDragY = 0f },
-                                            onDragEnd = {
-                                                scope.launch {
-                                                    // Only navigate if significant vertical swipe
-                                                    // down
-                                                    if (totalDragY > 150f) {
-                                                        hapticFeedback.performHapticFeedback(
-                                                                HapticFeedbackType.LongPress
-                                                        )
-                                                        onNavigateBack()
-                                                    }
-                                                    // Reset visual indicator
-                                                    verticalDragOffset.animateTo(0f, tween(200))
+        Box(modifier = modifier.fillMaxSize()) {
+            // Blurred album art background
+            CachedAsyncImage(
+                    model = song.albumArtUri,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize().scale(1.3f).blur(radius = 30.dp).alpha(0.8f),
+                    contentScale = ContentScale.Crop,
+                    cacheKey = "song_${song.id}_background_blur",
+                    placeholderSize = 100.dp
+            )
+
+            // Dynamic overlay for better text readability
+            Box(
+                    modifier =
+                            Modifier.fillMaxSize()
+                                    .background(
+                                            brush =
+                                                    Brush.verticalGradient(
+                                                            colors =
+                                                                    listOf(
+                                                                            MaterialTheme
+                                                                                    .colorScheme
+                                                                                    .surface.copy(
+                                                                                    alpha = 0.2f
+                                                                            ),
+                                                                            MaterialTheme
+                                                                                    .colorScheme
+                                                                                    .background
+                                                                                    .copy(
+                                                                                            alpha =
+                                                                                                    0.7f
+                                                                                    ),
+                                                                            MaterialTheme
+                                                                                    .colorScheme
+                                                                                    .surface.copy(
+                                                                                    alpha = 0.5f
+                                                                            )
+                                                                    )
+                                                    )
+                                    )
+            )
+
+            Column(
+                    modifier =
+                            Modifier.fillMaxSize().pointerInput(Unit) {
+                                var totalDragY = 0f
+                                detectDragGestures(
+                                        onDragStart = { totalDragY = 0f },
+                                        onDragEnd = {
+                                            scope.launch {
+                                                // Only navigate if significant vertical swipe
+                                                // down
+                                                if (totalDragY > 150f) {
+                                                    hapticFeedback.performHapticFeedback(
+                                                            HapticFeedbackType.LongPress
+                                                    )
+                                                    onNavigateBack()
                                                 }
+                                                // Reset visual indicator
+                                                verticalDragOffset.animateTo(0f, tween(200))
                                             }
-                                    ) { _, dragAmount ->
-                                        scope.launch {
-                                            // Accumulate vertical drag only for downward swipes
-                                            if (dragAmount.y > 0) {
-                                                totalDragY += dragAmount.y
-                                                // Visual feedback for vertical drag
-                                                val clampedDrag =
-                                                        (totalDragY * 0.3f).coerceAtMost(50f)
-                                                verticalDragOffset.snapTo(clampedDrag)
-                                            } else {
-                                                totalDragY = 0f // Reset on upward movement
-                                                verticalDragOffset.snapTo(0f)
-                                            }
+                                        }
+                                ) { _, dragAmount ->
+                                    scope.launch {
+                                        // Accumulate vertical drag only for downward swipes
+                                        if (dragAmount.y > 0) {
+                                            totalDragY += dragAmount.y
+                                            // Visual feedback for vertical drag
+                                            val clampedDrag = (totalDragY * 0.3f).coerceAtMost(50f)
+                                            verticalDragOffset.snapTo(clampedDrag)
+                                        } else {
+                                            totalDragY = 0f // Reset on upward movement
+                                            verticalDragOffset.snapTo(0f)
                                         }
                                     }
                                 }
-        ) {
-            // Vertical swipe indicator
-            if (verticalDragOffset.value > 10f) {
-                Box(
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                        contentAlignment = Alignment.TopCenter
-                ) {
-                    Card(
-                            colors =
-                                    CardDefaults.cardColors(
-                                            containerColor =
-                                                    MaterialTheme.colorScheme.primary.copy(
-                                                            alpha = 0.9f
-                                                    )
-                                    )
+                            }
+            ) {
+                // Vertical swipe indicator
+                if (verticalDragOffset.value > 10f) {
+                    Box(
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                            contentAlignment = Alignment.TopCenter
                     ) {
-                        Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        Card(
+                                colors =
+                                        CardDefaults.cardColors(
+                                                containerColor =
+                                                        MaterialTheme.colorScheme.primary.copy(
+                                                                alpha = 0.9f
+                                                        )
+                                        )
                         ) {
-                            Icon(
-                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                    "Back to Home",
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    style = MaterialTheme.typography.bodySmall
-                            )
+                            Row(
+                                    modifier =
+                                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                        "Back to Home",
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // Top Bar with Back Button
-            TopAppBar(
-                    title = { Text("Now Playing") },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-            )
-
-            // Main content
-            Box(modifier = Modifier.fillMaxSize()) {
-                Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    // Album Art Section with swipe gestures
-                    SwipeableAlbumArtSection(
-                            song = song,
-                            isPlaying = isPlaying,
-                            hasNextTrack = hasNextTrack,
-                            hasPreviousTrack = hasPreviousTrack,
-                            onNext = { viewModel.skipToNext() },
-                            onPrevious = { viewModel.skipToPrevious() },
-                            hapticFeedback = hapticFeedback
-                    )
-
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    // Song Info with Marquee
-                    SongInfoSection(song = song)
-
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    // Progress Bar
-                    ProgressSection(
-                            currentPosition = currentPosition,
-                            duration = song.duration,
-                            onSeek = { viewModel.seekTo(it) }
-                    )
-
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    // Control Buttons
-                    ControlSection(
-                            isPlaying = isPlaying,
-                            hasNextTrack = hasNextTrack,
-                            hasPreviousTrack = hasPreviousTrack,
-                            onPlayPause = { viewModel.playPause() },
-                            onNext = { viewModel.skipToNext() },
-                            onPrevious = { viewModel.skipToPrevious() }
-                    )
-
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-            }
-        }
-    }
-            ?: run {
-                // No song selected state
-                Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                            Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                            text = "No Song Playing",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                            text = "Select a song from your library to start playing",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Button(onClick = onNavigateBack) { Text("Go to Library") }
-                }
-
-                // Back button for empty state
+                // Top Bar with Back Button
                 TopAppBar(
-                        title = {},
+                        title = { Text("Now Playing") },
                         navigationIcon = {
                             IconButton(onClick = onNavigateBack) {
                                 Icon(
@@ -260,7 +187,112 @@ fun PlayerScreen(
                                         containerColor = Color.Transparent
                                 )
                 )
+
+                // Main content
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Spacer(modifier = Modifier.height(32.dp))
+
+                        // Album Art Section with swipe gestures
+                        SwipeableAlbumArtSection(
+                                song = song,
+                                isPlaying = isPlaying,
+                                hasNextTrack = hasNextTrack,
+                                hasPreviousTrack = hasPreviousTrack,
+                                onNext = { viewModel.skipToNext() },
+                                onPrevious = { viewModel.skipToPrevious() },
+                                hapticFeedback = hapticFeedback
+                        )
+
+                        Spacer(modifier = Modifier.height(32.dp))
+
+                        // Song Info with Marquee
+                        SongInfoSection(song = song)
+
+                        Spacer(modifier = Modifier.height(32.dp))
+
+                        // Progress Bar
+                        ProgressSection(
+                                currentPosition = currentPosition,
+                                duration = song.duration,
+                                onSeek = { viewModel.seekTo(it) }
+                        )
+
+                        Spacer(modifier = Modifier.height(32.dp))
+
+                        // Control Buttons
+                        ControlSection(
+                                isPlaying = isPlaying,
+                                hasNextTrack = hasNextTrack,
+                                hasPreviousTrack = hasPreviousTrack,
+                                onPlayPause = { viewModel.playPause() },
+                                onNext = { viewModel.skipToNext() },
+                                onPrevious = { viewModel.skipToPrevious() }
+                        )
+
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
+                }
             }
+        }
+                ?: run {
+                    // No song selected state
+                    Column(
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                                Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                                text = "No Song Playing",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                                text = "Select a song from your library to start playing",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        Button(onClick = onNavigateBack) { Text("Go to Library") }
+                    }
+
+                    // Back button for empty state
+                    TopAppBar(
+                            title = {},
+                            navigationIcon = {
+                                IconButton(onClick = onNavigateBack) {
+                                    Icon(
+                                            Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = "Back",
+                                            tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            },
+                            colors =
+                                    TopAppBarDefaults.topAppBarColors(
+                                            containerColor = Color.Transparent
+                                    )
+                    )
+                }
+    }
 }
 
 @Composable
@@ -421,7 +453,7 @@ private fun SwipeableAlbumArtSection(
 
 @Composable
 private fun SongInfoSection(song: Song, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
         SongMarqueeText(
                 text = song.title,
                 textStyle = MaterialTheme.typography.headlineMedium,
